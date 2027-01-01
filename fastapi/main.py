@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Path, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, computed_field
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Optional
 import json
 
 app=FastAPI()
@@ -30,6 +30,14 @@ class Patient(BaseModel):
     def bmi(self)-> float:
         bmi= round((self.weight)/(self.height**2),2)
         return bmi
+
+class Patientupdate(BaseModel):
+    name: Annotated[Optional[str], Field(default=None)]
+    city: Annotated[Optional[str], Field(default=None)]
+    age: Annotated[Optional[int], Field(gt=0, default=None)]
+    gender: Annotated[Optional[Literal['male', 'female', 'other']], Field(default=None)]
+    height: Annotated[Optional[float], Field(gt=0, default=None)]
+    weight: Annotated[Optional[float], Field(default=None, gt=0)]
 
 
 
@@ -88,3 +96,40 @@ def create_patient(patient: Patient):
     data[patient.id]= patient.model_dump(exclude=['id'])    
     save_data(data)
     return JSONResponse(status_code=201, content="Patient created Sucessfully")
+
+@app.put('/edit/{patient_id}')
+def update_patient(patient_id: str, patient_update: Patientupdate):
+    
+    data=load_data()
+    if patient_id not in data:
+        raise HTTPException(status_code=404, detail='Patient not found')
+    
+    exisiting_data= data[patient_id]
+    updated_patient_info= patient_update.model_dump(exclude_unset=True)
+    
+    for key,value in updated_patient_info.items():
+        exisiting_data[key]= value
+
+    exisiting_data['id']= patient_id
+    patient_py_obj= Patient(**exisiting_data)
+    exisiting_data=patient_py_obj.model_dump(exclude='id')
+    data[patient_id]=exisiting_data
+    save_data(data)
+
+    return JSONResponse(status_code=200, content={"message": "patient data updated"})
+
+@app.put('/delete')
+
+def delete_patient(patient_id: str):
+    data=load_data()
+    if patient_id not in data:
+        raise HTTPException(status_code=404, detail='Patient not found')
+
+    del data[patient_id]
+
+    save_data(data)
+
+    return JSONResponse(status_code=200, content={"messagae": " patient deleted"})
+    
+
+    
